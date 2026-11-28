@@ -11,7 +11,8 @@ expressions so they also parse before PHP 8.4.
 
 Requires PHP 8.2 or newer. The package uses Spatie's TypeScript transformer 2.x
 (not the older CAFEVDB fork), Symfony Console/Finder 7.x, and phpDocumentor's
-type resolver. Licensed under AGPL-3.0-or-later; see [LICENSE](LICENSE).
+type resolver. PHP source discovery uses nikic/php-parser. Licensed under
+AGPL-3.0-or-later; see [LICENSE](LICENSE).
 
 ## Installation
 

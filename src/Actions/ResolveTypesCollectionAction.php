@@ -103,24 +103,13 @@ class ResolveTypesCollectionAction extends BaseAction
   /** {@inheritdoc} */
   protected function resolveIterator(array $paths): Generator
   {
-    $paths = array_map(
-      fn (string $path) => is_dir($path) ? $path : dirname($path),
-      $paths
+    $files = (new DiscoverSourceFilesAction($this->finder))->execute(
+      $paths,
+      $this->config->getAutoDiscoverExcludePaths(),
+      $this->config->getAutoDiscoverExcludeRegExp(),
     );
-
-    $exclude = $this->config->getAutoDiscoverExcludePaths();
-    $excludeRegExp = $this->config->getAutoDiscoverExcludeRegExp();
-
-    foreach ($this->finder->files()->in($paths) as $fileInfo) {
+    foreach ($files as $fileInfo) {
       $path = $fileInfo->getPathname();
-      foreach ($exclude as $dir) {
-        if (str_starts_with($path, $dir)) {
-          continue 2;
-        }
-      }
-      if (!empty($excludeRegExp) && preg_match($excludeRegExp, $path)) {
-        continue;
-      }
       try {
         $classes = (new ResolveClassesInPhpFileAction())->execute($fileInfo);
 

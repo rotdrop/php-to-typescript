@@ -22,11 +22,10 @@
 
 namespace OCA\RotDrop\DevScripts\PhpToTypeScript\Transformers;
 
+use OCA\RotDrop\DevScripts\PhpToTypeScript\Actions\ConvertConstantValueToTypeScriptAction;
 use OCA\RotDrop\DevScripts\PhpToTypeScript\Structures\TransformedTypeOrConstant;
 use OCA\RotDrop\DevScripts\PhpToTypeScript\Structures\TransformedTypeSet;
 use OCA\RotDrop\DevScripts\PhpToTypeScript\TransformerConfig;
-use InvalidArgumentException;
-
 use ReflectionClass;
 use ReflectionClassConstant;
 use ReflectionProperty;
@@ -71,7 +70,7 @@ class ClassConstantsTransformer implements Transformer
 
         $name = $constant->getName();
         $value = $constant->getValue();
-        $value = self::convertValueToTypeScript($value);
+        $value = (new ConvertConstantValueToTypeScriptAction())->execute($value);
         $constantType = TransformedTypeOrConstant::create(
           $class,
           $constant->getName(),
@@ -96,64 +95,6 @@ class ClassConstantsTransformer implements Transformer
   }
 
   /**
-   * Convert multiline PHP strings to string templates for JS.
-   *
-   * @param mixed $value
-   *
-   * @param int $level
-   *
-   * @return string
-   */
-  private static function convertValueToTypeScript(mixed $value, int $level = 1): string
-  {
-    if (is_array($value)) {
-      if (array_is_list($value)) {
-        $result = '[' . PHP_EOL;
-        // array reduce does not give access to keys ...
-        foreach ($value as $key => $member) {
-          $member = self::convertValueToTypeScript($member, $level + 1);
-          $result .= str_pad('', ($level + 1) * 2) . "{$member}," . PHP_EOL;
-        }
-        $result .= str_pad('', $level * 2) . '] as const';
-      } else {
-        $result = '{' . PHP_EOL;
-        // array reduce does not give access to keys ...
-        foreach ($value as $key => $member) {
-          $member = self::convertValueToTypeScript($member, $level + 1);
-          if (str_contains($key, ' ')) {
-            $key = "'{$key}'";
-          }
-          // avoid invalid or duplicate "as const"
-          $asConst = $member == 'null' || str_ends_with($member, 'as const') ? '' : ' as const';
-          $result .= str_pad('', ($level + 1) * 2) . "{$key}: {$member}{$asConst}," . PHP_EOL;
-        }
-        $result .= str_pad('', $level * 2) . '}';
-      }
-      return $result;
-    }
-    if (is_string($value)) {
-      if (str_contains($value, '\\')) {
-        $value = str_replace('\\', '\\\\', $value);
-      }
-      if (str_contains($value, "\n")) {
-        return '`' . $value . '`';
-      } else {
-        return "'" . $value . "'";
-      }
-    } elseif ($value === null) {
-      $value = 'null';
-    } elseif ($value === true) {
-      $value = 'true';
-    } elseif ($value === false) {
-      $value = 'false';
-    }
-    if (!is_scalar($value)) {
-      throw new InvalidArgumentException('Value is not scalar: ' . print_r($value, true) . ' NULL ' . (int)($value === null));
-    }
-    return $value;
-  }
-
-  /**
    * Transform constants into literal type typed members.
    *
    * @param ReflectionClass $class
@@ -170,7 +111,7 @@ class ClassConstantsTransformer implements Transformer
         if (!is_scalar($value)) {
           return $carry;
         }
-        $value = self::convertValueToTypeScript($value);
+        $value = (new ConvertConstantValueToTypeScriptAction())->execute($value);
         $name = $constant->getName();
         return "{$carry}    {$name}: $value," . PHP_EOL;
       },
