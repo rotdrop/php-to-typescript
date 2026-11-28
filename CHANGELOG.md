@@ -11,7 +11,7 @@ whose notes are taken from the matching `## [X.Y.Z]` / `## [X.Y.Z-rcN]`
 section below; the release workflow fails if that section is missing or if
 this file was not changed since the previous tag.
 
-## [Unreleased]
+## [2.0.4] - 2026-11-28
 
 ### Removed
 
