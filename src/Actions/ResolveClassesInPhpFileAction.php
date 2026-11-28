@@ -22,22 +22,47 @@
 
 namespace OCA\RotDrop\DevScripts\PhpToTypeScript\Actions;
 
-use Spatie\TypeScriptTransformer\Actions\ResolveClassesInPhpFileAction as BaseAction;
+use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\Namespace_;
+use PhpParser\NodeFinder;
+use PhpParser\Parser;
+use PhpParser\ParserFactory;
 use Symfony\Component\Finder\SplFileInfo;
 
 /**
- * Ignore anonymous classes.
+ * Find named classes, interfaces, traits and enums in a source file.
  */
-class ResolveClassesInPhpFileAction extends BaseAction
+class ResolveClassesInPhpFileAction
 {
-  /** {@inheritdoc} */
+  private Parser $parser;
+
+  /** Create a parser for the newest supported PHP version. */
+  public function __construct()
+  {
+    $factory = new ParserFactory();
+    $this->parser = method_exists($factory, 'createForNewestSupportedVersion')
+      ? $factory->createForNewestSupportedVersion()
+      : $factory->create(ParserFactory::PREFER_PHP7);
+  }
+
+  /**
+   * @param SplFileInfo $file
+   *
+   * @return array
+   */
   public function execute(SplFileInfo $file): array
   {
-    // Anonymous classes have no name and are resolved to "Namespace\" by
-    // upstream, which is not a valid class name.
-    return array_values(array_filter(
-      parent::execute($file),
-      fn(string $name) => !str_ends_with($name, '\\') && $name !== '',
-    ));
+    $statements = $this->parser->parse($file->getContents()) ?? [];
+    $finder = new NodeFinder();
+    $namespace = $finder->findFirstInstanceOf($statements, Namespace_::class);
+    $prefix = $namespace?->name ? $namespace->name->toString() . '\\' : '';
+    $names = [];
+    foreach ($finder->findInstanceOf($statements, ClassLike::class) as $class) {
+      if ($class->name !== null) {
+        $names[] = $prefix . $class->name->toString();
+      }
+    }
+
+    return $names;
   }
 }

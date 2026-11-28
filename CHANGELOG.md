@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Prepare the Spatie v3 migration by isolating source discovery and constant
+  literal rendering from the v2 transformation pipeline. Declare the PHP
+  parser used by source discovery as a direct dependency. The converter still
+  uses Spatie 2.x.
+
 ## [2.0.5] - 2026-11-28
 
 ### Fixed

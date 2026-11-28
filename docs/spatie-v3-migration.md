@@ -61,6 +61,12 @@ every application invocation.
 
 ## Implementation sequence
 
+Package work in progress: compatibility fixtures cover representative v2
+output; source-file selection, named-class discovery and constant literal
+rendering have been separated from Spatie's v2 actions. The active engine and
+Composer requirement are still v2; these steps alone do not provide a v3 adapter
+or establish application parity.
+
 1. **Freeze observable behavior.** With this package 2.0.5 and each app's
    actual resolved dependencies, save the exact invocation, dependency lock
    state, tool versions, source revisions, generated file tree, raw outputs,
