@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Generate correct relative imports for TypeScript types in descendant
+  namespaces.
+
 Release candidates use versions of the form `X.Y.Z-rcN`. Pushing a tag
 `vX.Y.Z` or `vX.Y.Z-rcN` publishes a GitHub release (respectively prerelease)
 whose notes are taken from the matching `## [X.Y.Z]` / `## [X.Y.Z-rcN]`
