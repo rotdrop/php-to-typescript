@@ -116,6 +116,38 @@ TS);
     self::assertStringContainsString('export type RootThing = Types.Thing;', $rootModule);
   }
 
+  public function test_it_generates_imports_from_descendant_namespaces(): void
+  {
+    $outputFile = $this->outputDir . '/php-types.d.ts';
+    file_put_contents($outputFile, <<<TS
+declare namespace Controller.DTO.EmailFormComposerRequestDataTypes {
+export type Request = string;
+}
+declare namespace Controller.DTO {
+export type ComposerRequest = EmailFormComposerRequestDataTypes.Request;
+}
+TS);
+
+    $command = new PhpToTypeScript(devScriptsFolder: __DIR__);
+    $generateModules = new \ReflectionMethod($command, 'generateTypeScriptModules');
+    set_error_handler(static function (int $severity, string $message): bool {
+      if ($severity === E_DEPRECATED) {
+        throw new \ErrorException($message, 0, $severity);
+      }
+      return false;
+    });
+    try {
+      $generateModules->invoke($command, $this->outputDir, $outputFile, new ConsoleOutput());
+    } finally {
+      restore_error_handler();
+    }
+
+    $dtoModule = file_get_contents($this->outputDir . '/php-modules/Controller/DTO.ts');
+    self::assertIsString($dtoModule);
+    self::assertStringContainsString("import type * as EmailFormComposerRequestDataTypes from './DTO/EmailFormComposerRequestDataTypes.ts';", $dtoModule);
+    self::assertStringContainsString('export type ComposerRequest = EmailFormComposerRequestDataTypes.Request;', $dtoModule);
+  }
+
   public function test_it_collects_only_scoped_toolkit_dtos_when_scoped(): void
   {
     $command = new PhpToTypeScript(
