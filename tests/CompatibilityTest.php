@@ -13,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Spatie\TypeScriptTransformer\Collectors\EnumCollector;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
+use Tests\CompatibilityFixtures\ExampleEntity;
 
 require_once __DIR__ . '/Stubs/Toolkit.php';
 require_once __DIR__ . '/Stubs/Doctrine.php';
@@ -115,5 +116,84 @@ class CompatibilityTest extends TestCase
     self::assertStringContainsString('COUNT: 3,', $types);
     self::assertStringNotContainsString('CHOICES:', $types);
     self::assertStringNotContainsString("export const LABEL = 'ready';", $types);
+  }
+
+  public function test_entity_modules_use_the_supplied_metadata_factory(): void
+  {
+    $calls = 0;
+    $metadata = new class {
+      public array $fieldMappings = [
+        'name' => ['type' => 'string', 'id' => false, 'nullable' => false],
+      ];
+      public array $associationMappings = [];
+
+      public function getName(): string
+      {
+        return ExampleEntity::class;
+      }
+    };
+    $entityManagerFactory = function() use (&$calls, $metadata) {
+      ++$calls;
+      return new class($metadata) {
+        public function __construct(private object $metadata)
+        {
+        }
+
+        public function getMetadataFactory(): object
+        {
+          return new class($this->metadata) {
+            public function __construct(private object $metadata)
+            {
+            }
+
+            public function getAllMetadata(): array
+            {
+              return [$this->metadata];
+            }
+          };
+        }
+      };
+    };
+    $command = new PhpToTypeScript(
+      devScriptsFolder: __DIR__,
+      collectors: [DTOCollector::class, EnumCollector::class, DatabaseEntityCollector::class],
+      metaDataForwarderFolder: 'Wrapped/Toolkit/Doctrine/ORM',
+      entityManagerFactory: $entityManagerFactory,
+    );
+    $input = new ArrayInput([
+      '--output-prefix' => $this->outputDir,
+      '--source-dir' => [__DIR__ . '/CompatibilityFixtures'],
+      '--ns-prefix' => 'Tests',
+      '--as-modules' => true,
+    ], $command->getDefinition());
+
+    self::assertSame(0, $command->run($input, new ConsoleOutput()));
+    self::assertSame(1, $calls);
+    $forwarderPath = $this->outputDir . '/php-modules/Wrapped/Toolkit/Doctrine/ORM/EntityMetadata';
+    $forwarder = file_get_contents($forwarderPath . '.ts');
+    $entityMetadata = file_get_contents($forwarderPath . '/ExampleEntityMetadata.ts');
+    self::assertIsString($forwarder);
+    self::assertIsString($entityMetadata);
+    self::assertStringContainsString('EXAMPLE_ENTITY_ENTITY_NAME', $forwarder);
+    self::assertStringContainsString("ENTITY_NAME = 'ExampleEntity'", $entityMetadata);
+    self::assertStringContainsString("type: 'string' as const", $entityMetadata);
+  }
+
+  public function test_entity_modules_require_a_metadata_factory(): void
+  {
+    $command = new PhpToTypeScript(
+      devScriptsFolder: __DIR__,
+      collectors: [DatabaseEntityCollector::class],
+    );
+    $input = new ArrayInput([
+      '--output-prefix' => $this->outputDir,
+      '--source-dir' => [__DIR__ . '/CompatibilityFixtures'],
+      '--ns-prefix' => 'Tests',
+      '--as-modules' => true,
+    ], $command->getDefinition());
+
+    $this->expectException(\UnexpectedValueException::class);
+    $this->expectExceptionMessage('No entity manager factory given');
+    $command->run($input, new ConsoleOutput());
   }
 }
